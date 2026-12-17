@@ -1,15 +1,15 @@
 #include <Adafruit_NeoPixel.h>
 
-constexpr int analogPin = 32;
-constexpr int atomLedPin = 27;
-constexpr int failureThreshold_low = 999; //センサ電極間ショート時など異常に低い出力と判定する基準値
-constexpr int failureThreshold_high =4094;//断線、センサ脱落時など異常に高い出力と判定する基準値
-constexpr int blueThreshold = 2345;//電極間が十分湿って導通が良好なときの出力がおよそこの値以下。この時点灯色は青。
-constexpr int redThreshold = 3900; //電極間が乾燥して導通が悪いときの出力がおよそこの値以上。この時点灯色は赤。
-constexpr uint32_t blinkIntervalMs = 250;
-constexpr uint8_t ledBrightness = 64;
+constexpr int ANALOG_PIN = 32;
+constexpr int LED_PIN = 27;
+constexpr int FAILURE_THRES_LOW = 999; //センサ電極間ショート時など異常に低い出力と判定する基準値
+constexpr int FAILURE_THRES_HIGH =4094;//センサ脱落時など異常に高い出力と判定する基準値
+constexpr int BLUE_THRESHOLD = 2345;//電極間が充分湿って導通が良好なときの出力がおよそこの値以下。この時点灯色を青にする。
+constexpr int RED_THRESHOLD = 3800; //電極間が乾燥して導通が悪いときの出力がおよそこの値以上。この時点灯色を赤にする。
+constexpr uint32_t BLINK_INTERVAL_ms = 250;
+constexpr uint8_t  BRIGHTNESS = 64;
 
-Adafruit_NeoPixel statusLed(1, atomLedPin, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel statusLed(1, LED_PIN, NEO_GRB + NEO_KHZ800);
 
 
 void setLedColor(uint8_t red, uint8_t green, uint8_t blue)
@@ -19,13 +19,13 @@ void setLedColor(uint8_t red, uint8_t green, uint8_t blue)
 }
 
 // Function to set the LED color based on the analog value, mapping it to a hue between blue and red.
-void setHueColor(int value)
+void setHue_fromAnalogVal(int value)
 {
-    // Clamp the value to the range of blueThreshold to redThreshold.
-    const int clampedValue = constrain(value, blueThreshold, redThreshold);
+    // Clamp the value to the range of BLUE_THRESHOLD to RED_THRESHOLD.
+    const int clampedValue = constrain(value, BLUE_THRESHOLD, RED_THRESHOLD);
     // Map the clamped value to a hue between 0 (red) and 43690 (blue) using the map function.
     const uint16_t hue = static_cast<uint16_t>(
-        map(clampedValue, redThreshold, blueThreshold, 0, 43690));
+        map(clampedValue, RED_THRESHOLD, BLUE_THRESHOLD, 0, 43690));
     // Set the color of the NeoPixel using the calculated hue value.
     statusLed.setPixelColor(0, statusLed.ColorHSV(hue));
     statusLed.show();
@@ -37,13 +37,12 @@ void setHueColor(int value)
 
 void setup()
 {
-    pinMode(analogPin, INPUT);
+    pinMode(ANALOG_PIN, INPUT);
 
-    // デバッグ・状態表示用シリアルモニタ
-    Serial.begin(9600);
+    Serial.begin(9600); //デバッグ・状態表示用シリアルモニタ
 
     statusLed.begin();
-    statusLed.setBrightness(ledBrightness);
+    statusLed.setBrightness(BRIGHTNESS);
     statusLed.clear();
     statusLed.show();
 }
@@ -53,32 +52,32 @@ void loop()
 {
     static bool isFailure = false;
     static bool blinkOn = true;
-    static uint32_t lastBlinkMs = 0;
+    static uint32_t lastBlink_ms = 0;
 
-    const int analogValue = analogRead(analogPin);
+    const int analogValue = analogRead(ANALOG_PIN);
     const uint32_t now = millis();
 
-    if (analogValue < failureThreshold_low || analogValue > failureThreshold_high)
+    if (analogValue <= FAILURE_THRES_LOW || analogValue >= FAILURE_THRES_HIGH)
     {
         if (!isFailure)
         {
             isFailure = true;
             blinkOn = true;
-            lastBlinkMs = now;
+            lastBlink_ms = now;
             setLedColor(255, 255, 255);
         }
-        else if (now - lastBlinkMs >= blinkIntervalMs)
+        else if (now - lastBlink_ms >= BLINK_INTERVAL_ms)
         {
-            lastBlinkMs = now;
+            lastBlink_ms = now;
             blinkOn = !blinkOn;
-            const uint8_t brightness = blinkOn ? 255 : 0;
-            setLedColor(brightness, brightness, brightness);
+            const uint8_t ledval = blinkOn ? 255 : 0;
+            setLedColor(ledval, ledval, ledval);
         }
     }
     else
     {
         isFailure = false;
-        setHueColor(analogValue);
+        setHue_fromAnalogVal(analogValue);
     }
 
     Serial.print("  Analog Value: ");
